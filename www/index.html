@@ -1,11 +1,601 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
-    <meta http-equiv="Refresh" content="0; url='https://example.com/'" />
-    <script>window.location.replace("https://example.com/");</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Beruang 3D vs Labi-Labi Gunung</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+  body { margin: 0; overflow: hidden; background: #1a261f; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  #game-container { width: 100vw; height: 100vh; display: block; }
+
+  #ui-top {
+    position: absolute; top: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 10;
+  }
+  .hud-box {
+    background: rgba(15, 23, 18, 0.78); color: #fff;
+    padding: 8px 14px; border-radius: 12px; border: 2px solid #4e6e58;
+    font-size: 13px; box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+  }
+  .hp-bar-bg {
+    width: 140px; height: 12px; background: #333; border-radius: 6px;
+    overflow: hidden; margin-top: 4px; border: 1px solid #fff;
+  }
+  #player-hp { width: 100%; height: 100%; background: linear-gradient(90deg, #ff4d4d, #2ecc71); transition: width 0.15s; }
+  #mission-text { color: #f9d423; font-weight: bold; }
+
+  #boss-bar-wrap {
+    position: absolute; top: 72px; left: 50%; transform: translateX(-50%);
+    width: 260px; display: none; text-align: center; pointer-events: none; z-index: 10;
+  }
+  #boss-name { color: #ff6b6b; font-weight: 900; font-size: 13px; text-shadow: 0 2px 4px #000; }
+  .boss-hp-bg {
+    width: 100%; height: 14px; background: #222; border-radius: 7px;
+    border: 2px solid #fff; overflow: hidden; margin-top: 2px;
+  }
+  #boss-hp { width: 100%; height: 100%; background: linear-gradient(90deg, #c0392b, #ff4757); transition: width 0.1s; }
+
+  #controls {
+    position: absolute; bottom: 20px; left: 20px; right: 20px;
+    display: flex; justify-content: space-between; align-items: flex-end;
+    pointer-events: none; z-index: 10;
+  }
+  #joystick-base {
+    width: 120px; height: 120px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18); border: 2px solid rgba(255,255,255,0.45);
+    position: relative; pointer-events: auto;
+  }
+  #joystick-stick {
+    width: 52px; height: 52px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #ffe082, #d48806);
+    position: absolute; top: 34px; left: 34px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+  }
+  #punch-btn {
+    width: 96px; height: 96px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #ff7675, #c0392b);
+    border: 4px solid #fff; color: #fff; font-weight: 900; font-size: 16px;
+    pointer-events: auto; box-shadow: 0 6px 14px rgba(0,0,0,0.5);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #punch-btn:active { transform: scale(0.92); background: #a93226; }
+
+  #overlay {
+    position: absolute; inset: 0; background: rgba(10, 18, 14, 0.85);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #fff; z-index: 20; text-align: center; padding: 20px;
+  }
+  #overlay h1 { font-size: 30px; color: #f9d423; margin: 0 0 10px; text-shadow: 0 3px 0 #7a5400; }
+  #overlay p { font-size: 15px; max-width: 380px; color: #e0f2e9; margin-bottom: 24px; line-height: 1.5; }
+  #start-btn {
+    padding: 14px 36px; font-size: 18px; font-weight: bold;
+    background: #27ae60; color: #fff; border: none; border-radius: 12px;
+    cursor: pointer; box-shadow: 0 5px 0 #1b7a43;
+  }
+  #start-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #1b7a43; }
+</style>
 </head>
-<body style="margin:0;padding:0;background-color:#ffffff;display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;">
-    Redirecting...
+<body>
+
+<div id="game-container"></div>
+
+<div id="ui-top">
+  <div class="hud-box">
+    <div><strong>BERUANG 3D</strong> | Skor: <span id="score">0</span></div>
+    <div class="hp-bar-bg"><div id="player-hp"></div></div>
+  </div>
+  <div class="hud-box" style="text-align:right;">
+    <div id="mission-title">MISI 1 / 3</div>
+    <div id="mission-text">Labi-Labi Kecil (0/4)</div>
+  </div>
+</div>
+
+<div id="boss-bar-wrap">
+  <div id="boss-name">BOS LABI-LABI BESAR</div>
+  <div class="boss-hp-bg"><div id="boss-hp"></div></div>
+</div>
+
+<div id="controls">
+  <div id="joystick-base"><div id="joystick-stick"></div></div>
+  <div id="punch-btn">TINJU</div>
+</div>
+
+<div id="overlay">
+  <h1>BERUANG 3D vs LABI-LABI</h1>
+  <p>Gunakan analog kiri (atau WASD) untuk berjalan di tanah pegunungan 3D dan tombol TINJU kanan (atau Spasi/J) untuk melawan Labi-Labi Kecil, Sedang, dan Bos Labi-Labi Besar!</p>
+  <button id="start-btn">MULAI MAIN</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// === AUDIO SINTETIS (WEB AUDIO API) ===
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+function initAudio() {
+  if (!audioCtx) audioCtx = new AudioCtx();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+function playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  if (slideFreq) osc.frequency.exponentialRampToValueAtTime(slideFreq, audioCtx.currentTime + duration);
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+const sfx = {
+  punch: () => playTone(170, 'triangle', 0.1, 0.25, 45),
+  hit:   () => playTone(115, 'sawtooth', 0.12, 0.22, 35),
+  hurt:  () => playTone(90,  'square',   0.18, 0.18, 40),
+  step:  () => playTone(70,  'sine',     0.05, 0.06, 38),
+  boss:  () => playTone(75,  'sawtooth', 0.5,  0.24, 30),
+  win:   () => {
+    playTone(523, 'triangle', 0.15, 0.18);
+    setTimeout(() => playTone(659, 'triangle', 0.15, 0.18), 140);
+    setTimeout(() => playTone(784, 'triangle', 0.3, 0.2), 280);
+  }
+};
+
+// === SETUP THREE.JS 3D ===
+const container = document.getElementById('game-container');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x9be2c8, 22, 75);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 120);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+container.appendChild(renderer.domElement);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Cahaya
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0x3b5e36, 0.75);
+scene.add(hemiLight);
+const dirLight = new THREE.DirectionalLight(0xfff5d6, 0.9);
+dirLight.position.set(18, 30, 18);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(1024, 1024);
+dirLight.shadow.camera.near = 5;
+dirLight.shadow.camera.far = 80;
+const d = 28;
+dirLight.shadow.camera.left = -d;
+dirLight.shadow.camera.right = d;
+dirLight.shadow.camera.top = d;
+dirLight.shadow.camera.bottom = -d;
+scene.add(dirLight);
+
+// Tanah Pegunungan 3D
+const groundGeo = new THREE.CircleGeometry(42, 48);
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x4b7f3e, roughness: 0.95 });
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Gunung-gunung di sekeliling
+function createMountain(x, z, r, h, color) {
+  const m = new THREE.Mesh(
+    new THREE.ConeGeometry(r, h, 7),
+    new THREE.MeshStandardMaterial({ color, flatShading: true })
+  );
+  m.position.set(x, h / 2 - 0.5, z);
+  scene.add(m);
+  // Salju di puncak
+  const snow = new THREE.Mesh(
+    new THREE.ConeGeometry(r * 0.36, h * 0.36, 7),
+    new THREE.MeshStandardMaterial({ color: 0xf4f8f7, flatShading: true })
+  );
+  snow.position.set(x, h - h * 0.18 - 0.5, z);
+  scene.add(snow);
+}
+const mountainData = [
+  [-24, -30, 12, 22, 0x3b6352], [0, -36, 15, 28, 0x34594a], [25, -28, 13, 24, 0x436d5b],
+  [-34, -4, 11, 20, 0x3e6957], [34, -6, 12, 21, 0x396150],
+  [-28, 22, 11, 18, 0x3f6b58], [28, 24, 12, 19, 0x355c4c], [0, 36, 14, 20, 0x3d6654]
+];
+mountainData.forEach(m => createMountain(...m));
+
+// Pohon cemara sederhana
+function createTree(x, z) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.4, 6), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
+  trunk.position.y = 0.7;
+  trunk.castShadow = true;
+  g.add(trunk);
+  const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.3, 3.2, 6), new THREE.MeshStandardMaterial({ color: 0x265c32, flatShading: true }));
+  leaves.position.y = 2.6;
+  leaves.castShadow = true;
+  g.add(leaves);
+  g.position.set(x, 0, z);
+  scene.add(g);
+}
+for (let i = 0; i < 16; i++) {
+  const ang = (i / 16) * Math.PI * 2;
+  const dist = 20 + (i % 3) * 2.5;
+  createTree(Math.cos(ang) * dist, Math.sin(ang) * dist);
+}
+
+// === MODEL BERUANG 3D (PLAYER) ===
+function buildBearMesh() {
+  const group = new THREE.Group();
+  const fur = new THREE.MeshStandardMaterial({ color: 0x794c2c, roughness: 0.85 });
+  const lightFur = new THREE.MeshStandardMaterial({ color: 0xc99c72, roughness: 0.9 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1a1a1a });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.45, 0.95), fur);
+  body.position.y = 1.35; body.castShadow = true; group.add(body);
+
+  const belly = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.9, 0.12), lightFur);
+  belly.position.set(0, 1.3, 0.48); group.add(belly);
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.95, 0.95), fur);
+  head.position.y = 2.55; head.castShadow = true; group.add(head);
+
+  const earL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.25), fur);
+  earL.position.set(-0.42, 3.12, 0); group.add(earL);
+  const earR = earL.clone(); earR.position.x = 0.42; group.add(earR);
+
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.36, 0.32), lightFur);
+  snout.position.set(0, 2.4, 0.56); group.add(snout);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.12), dark);
+  nose.position.set(0, 2.5, 0.72); group.add(nose);
+
+  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.08), dark);
+  eyeL.position.set(-0.24, 2.66, 0.48); group.add(eyeL);
+  const eyeR = eyeL.clone(); eyeR.position.x = 0.24; group.add(eyeR);
+
+  // Kaki
+  const legGeo = new THREE.BoxGeometry(0.45, 0.75, 0.52);
+  const legL = new THREE.Mesh(legGeo, fur); legL.position.set(-0.38, 0.38, 0); legL.castShadow = true; group.add(legL);
+  const legR = new THREE.Mesh(legGeo, fur); legR.position.set(0.38, 0.38, 0); legR.castShadow = true; group.add(legR);
+
+  // Lengan & Tinju
+  const armGeo = new THREE.BoxGeometry(0.42, 0.42, 0.95);
+  const armL = new THREE.Mesh(armGeo, fur); armL.position.set(-0.9, 1.6, 0.25); armL.castShadow = true; group.add(armL);
+  const armR = new THREE.Mesh(armGeo, fur); armR.position.set(0.9, 1.6, 0.25); armR.castShadow = true; group.add(armR);
+
+  const gloveMat = new THREE.MeshStandardMaterial({ color: 0xe74c3c });
+  const fistR = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), gloveMat);
+  fistR.position.set(0, 0, 0.55); armR.add(fistR);
+  const fistL = fistR.clone(); armL.add(fistL);
+
+  group.userData = { legL, legR, armL, armR, body };
+  return group;
+}
+
+const bearMesh = buildBearMesh();
+scene.add(bearMesh);
+
+// === MODEL LABI-LABI 3D (MUSUH) ===
+function buildLabiMesh(scale, shellHex, skinHex, isBoss = false) {
+  const group = new THREE.Group();
+  const shellMat = new THREE.MeshStandardMaterial({ color: shellHex, roughness: 0.7 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.8 });
+
+  // Tempurung lunak pipih (khas labi-labi)
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(1.0, 14, 10), shellMat);
+  shell.scale.set(1.05, 0.48, 1.25);
+  shell.position.y = 0.55;
+  shell.castShadow = true;
+  group.add(shell);
+
+  // Leher & Kepala Labi-Labi
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.4, 0.8), skinMat);
+  head.position.set(0, 0.52, 1.28);
+  head.castShadow = true;
+  group.add(head);
+
+  // Moncong runcing khas labi-labi
+  const snout = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.55, 6), skinMat);
+  snout.rotation.x = Math.PI / 2;
+  snout.position.set(0, 0.52, 1.88);
+  group.add(snout);
+
+  // Mata
+  const eyeColor = isBoss ? 0xff2222 : 0x111111;
+  const eyeMat = new THREE.MeshBasicMaterial({ color: eyeColor });
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), eyeMat);
+  eyeL.position.set(-0.22, 0.65, 1.52); group.add(eyeL);
+  const eyeR = eyeL.clone(); eyeR.position.x = 0.22; group.add(eyeR);
+
+  // 4 Kaki
+  const legGeo = new THREE.BoxGeometry(0.32, 0.35, 0.45);
+  const pos = [[-0.85, 0.18, 0.65], [0.85, 0.18, 0.65], [-0.85, 0.18, -0.65], [0.85, 0.18, -0.65]];
+  pos.forEach(p => {
+    const leg = new THREE.Mesh(legGeo, skinMat);
+    leg.position.set(...p);
+    leg.castShadow = true;
+    group.add(leg);
+  });
+
+  group.scale.setScalar(scale);
+  group.userData = { shell, shellMat, origColor: shellHex };
+  return group;
+}
+
+// === GAME STATE ===
+let running = false;
+let score = 0;
+let mission = 1;
+let killedInMission = 0;
+let stepTimer = 0;
+let enemies = [];
+
+const player = {
+  x: 0, z: 4, yaw: Math.PI,
+  speed: 8.5, hp: 100, maxHp: 100,
+  punchTimer: 0, punchHand: 1, hitCooldown: 0, walkCycle: 0
+};
+
+const missionGoals = {
+  1: { title: 'MISI 1 / 3', label: 'Labi-Labi Kecil', target: 4, type: 'small' },
+  2: { title: 'MISI 2 / 3', label: 'Labi-Labi Sedang', target: 3, type: 'medium' },
+  3: { title: 'MISI 3 / 3 (BOS)', label: 'Bos Labi-Labi Besar', target: 1, type: 'boss' }
+};
+
+function spawnEnemy(type) {
+  const ang = Math.random() * Math.PI * 2;
+  const dist = 10 + Math.random() * 5;
+  const x = Math.max(-22, Math.min(22, player.x + Math.cos(ang) * dist));
+  const z = Math.max(-22, Math.min(22, player.z + Math.sin(ang) * dist));
+
+  const cfg = {
+    small:  { scale: 0.72, hp: 40,  speed: 3.4, dmg: 6,  shell: 0x2d4d27, skin: 0x4e7d47, pts: 10, hitR: 2.3 },
+    medium: { scale: 1.15, hp: 90,  speed: 2.8, dmg: 12, shell: 0x1d3d31, skin: 0x3b6e5c, pts: 25, hitR: 2.9 },
+    boss:   { scale: 2.15, hp: 240, speed: 2.4, dmg: 20, shell: 0x3d210f, skin: 0x6b4226, pts: 100, hitR: 4.1 }
+  }[type];
+
+  const mesh = buildLabiMesh(cfg.scale, cfg.shell, cfg.skin, type === 'boss');
+  mesh.position.set(x, 0, z);
+  scene.add(mesh);
+
+  enemies.push({
+    type, x, z, ...cfg, maxHp: cfg.hp, mesh, hitTimer: 0, atkCooldown: 0
+  });
+  if (type === 'boss') {
+    sfx.boss();
+    document.getElementById('boss-bar-wrap').style.display = 'block';
+    document.getElementById('boss-hp').style.width = '100%';
+  }
+}
+
+function clearEnemies() {
+  enemies.forEach(e => scene.remove(e.mesh));
+  enemies = [];
+  document.getElementById('boss-bar-wrap').style.display = 'none';
+}
+
+function startMission(m) {
+  mission = m;
+  killedInMission = 0;
+  clearEnemies();
+  const g = missionGoals[m];
+  for (let i = 0; i < g.target; i++) spawnEnemy(g.type);
+  updateHUD();
+}
+
+function updateHUD() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('player-hp').style.width = Math.max(0, (player.hp / player.maxHp) * 100) + '%';
+  const g = missionGoals[mission];
+  document.getElementById('mission-title').textContent = g.title;
+  document.getElementById('mission-text').textContent = `${g.label} (${killedInMission}/${g.target})`;
+}
+
+// === KONTROL ANALOG & KEYBOARD ===
+const joy = { x: 0, y: 0, active: false, id: null };
+const joyBase = document.getElementById('joystick-base');
+const joyStick = document.getElementById('joystick-stick');
+const keys = {};
+
+function updateJoystick(clientX, clientY) {
+  const rect = joyBase.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let dx = clientX - cx, dy = clientY - cy;
+  const maxR = 40;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+  joy.x = dx / maxR; joy.y = dy / maxR;
+  joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+
+joyBase.addEventListener('pointerdown', (e) => {
+  initAudio(); joy.active = true; joy.id = e.pointerId;
+  joyBase.setPointerCapture(e.pointerId);
+  updateJoystick(e.clientX, e.clientY);
+});
+joyBase.addEventListener('pointermove', (e) => {
+  if (joy.active && e.pointerId === joy.id) updateJoystick(e.clientX, e.clientY);
+});
+const resetJoy = () => { joy.active = false; joy.x = 0; joy.y = 0; joyStick.style.transform = 'translate(0px, 0px)'; };
+joyBase.addEventListener('pointerup', resetJoy);
+joyBase.addEventListener('pointercancel', resetJoy);
+
+document.getElementById('punch-btn').addEventListener('pointerdown', (e) => {
+  e.preventDefault(); initAudio(); doPunch();
+});
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (e.code === 'Space' || e.code === 'KeyJ') { initAudio(); doPunch(); }
+});
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+function doPunch() {
+  if (!running || player.punchTimer > 0) return;
+  player.punchTimer = 0.22;
+  player.punchHand *= -1;
+  sfx.punch();
+
+  const fx = player.x + Math.sin(player.yaw) * 1.9;
+  const fz = player.z + Math.cos(player.yaw) * 1.9;
+
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    const dist = Math.hypot(e.x - fx, e.z - fz);
+    if (dist < e.hitR) {
+      e.hp -= 22;
+      e.hitTimer = 0.16;
+      e.mesh.userData.shellMat.color.setHex(0xff5555);
+      // Knockback
+      const kx = Math.sin(player.yaw) * 1.1;
+      const kz = Math.cos(player.yaw) * 1.1;
+      e.x += kx; e.z += kz;
+      sfx.hit();
+
+      if (e.type === 'boss') {
+        document.getElementById('boss-hp').style.width = Math.max(0, (e.hp / e.maxHp) * 100) + '%';
+      }
+
+      if (e.hp <= 0) {
+        score += e.pts;
+        killedInMission++;
+        scene.remove(e.mesh);
+        enemies.splice(i, 1);
+        const g = missionGoals[mission];
+        if (killedInMission >= g.target) {
+          sfx.win();
+          document.getElementById('boss-bar-wrap').style.display = 'none';
+          if (mission < 3) {
+            setTimeout(() => startMission(mission + 1), 850);
+          } else {
+            running = false;
+            showOverlay('MENANG! 🏆', `Luar biasa! Beruang berhasil mengalahkan semua Labi-Labi 3D termasuk Bos Besar!\nSkor Akhir: ${score}`, 'MAIN LAGI');
+          }
+        }
+        updateHUD();
+      }
+    }
+  }
+}
+
+function showOverlay(title, text, btn) {
+  const ov = document.getElementById('overlay');
+  ov.querySelector('h1').textContent = title;
+  ov.querySelector('p').textContent = text;
+  ov.querySelector('#start-btn').textContent = btn;
+  ov.style.display = 'flex';
+}
+
+// === GAME LOOP ===
+let lastTime = 0;
+function animate(ts) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
+  lastTime = ts;
+
+  if (running) {
+    let mx = joy.x, mz = joy.y;
+    if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+    if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+    if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+
+    const mag = Math.hypot(mx, mz);
+    if (mag > 0.1) {
+      mx /= Math.max(1, mag); mz /= Math.max(1, mag);
+      player.x += mx * player.speed * dt;
+      player.z += mz * player.speed * dt;
+      player.yaw = Math.atan2(mx, mz);
+      player.walkCycle += dt * 13;
+      stepTimer -= dt;
+      if (stepTimer <= 0) { sfx.step(); stepTimer = 0.28; }
+    } else {
+      player.walkCycle = 0;
+    }
+
+    // Batas area tanah
+    const distFromCenter = Math.hypot(player.x, player.z);
+    if (distFromCenter > 24) {
+      player.x = (player.x / distFromCenter) * 24;
+      player.z = (player.z / distFromCenter) * 24;
+    }
+
+    // Animasi Beruang
+    bearMesh.position.set(player.x, Math.abs(Math.sin(player.walkCycle)) * 0.12, player.z);
+    bearMesh.rotation.y = player.yaw;
+    const u = bearMesh.userData;
+    u.legL.rotation.x = Math.sin(player.walkCycle) * 0.55;
+    u.legR.rotation.x = -Math.sin(player.walkCycle) * 0.55;
+
+    if (player.punchTimer > 0) {
+      player.punchTimer -= dt;
+      if (player.punchHand > 0) u.armR.position.z = 0.95;
+      else u.armL.position.z = 0.95;
+    } else {
+      u.armR.position.z = 0.25;
+      u.armL.position.z = 0.25;
+    }
+
+    if (player.hitCooldown > 0) player.hitCooldown -= dt;
+
+    // Update Musuh Labi-Labi
+    for (const e of enemies) {
+      const dx = player.x - e.x;
+      const dz = player.z - e.z;
+      const d = Math.hypot(dx, dz);
+
+      if (e.hitTimer > 0) {
+        e.hitTimer -= dt;
+        if (e.hitTimer <= 0) e.mesh.userData.shellMat.color.setHex(e.mesh.userData.origColor);
+      }
+      if (e.atkCooldown > 0) e.atkCooldown -= dt;
+
+      if (d > e.scale * 1.15 + 1.0) {
+        e.x += (dx / d) * e.speed * dt;
+        e.z += (dz / d) * e.speed * dt;
+      } else if (e.atkCooldown <= 0 && player.hitCooldown <= 0) {
+        player.hp -= e.dmg;
+        player.hitCooldown = 0.65;
+        e.atkCooldown = 1.15;
+        sfx.hurt();
+        updateHUD();
+        if (player.hp <= 0) {
+          running = false;
+          showOverlay('KALAH!', 'Beruang kewalahan oleh serangan Labi-Labi. Coba lagi ya!', 'ULANGI');
+        }
+      }
+      e.mesh.position.set(e.x, 0, e.z);
+      e.mesh.rotation.y = Math.atan2(dx, dz);
+    }
+  }
+
+  // Kamera 3D mengikuti Beruang dari belakang-atas
+  const camTargetX = player.x;
+  const camTargetY = 8.2;
+  const camTargetZ = player.z + 12.5;
+  camera.position.lerp(new THREE.Vector3(camTargetX, camTargetY, camTargetZ), 0.1);
+  camera.lookAt(player.x, 1.2, player.z - 1.5);
+
+  renderer.render(scene, camera);
+}
+
+document.getElementById('start-btn').addEventListener('click', () => {
+  initAudio();
+  document.getElementById('overlay').style.display = 'none';
+  score = 0;
+  player.hp = player.maxHp;
+  player.x = 0; player.z = 4; player.yaw = Math.PI;
+  startMission(1);
+  running = true;
+});
+
+requestAnimationFrame(animate);
+</script>
 </body>
 </html>
